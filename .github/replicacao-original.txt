@@ -1,4 +1,4 @@
-0299cdd904165600b6cc1bdb6eece71f7fd4a02f
-# Último commit do painel original (analise-faturamento-agua-esgoto) já replicado aqui (v190).
+bb5f5ab45cf640eda597cb713ee6f037c2c9d0dc
+# Último commit do painel original (analise-faturamento-agua-esgoto) já replicado aqui (v192).
 # Depois de replicar novas versões, troque a primeira linha pelo hash do último commit replicado.
 # O aviso roda a cada 2 horas e quando este arquivo muda.
