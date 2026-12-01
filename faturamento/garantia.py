@@ -67,6 +67,11 @@ def _valores_do_sistema(ctx, pm_val, pm_cons):
     return pm_val, pm_cons
 
 
+def sup_do_painel():
+    """SUP do painel (regras.json "sup_do_painel", em maiúsculas) ou "" quando o painel tem todas."""
+    return str(REGRAS.get("sup_do_painel") or "").strip().upper()
+
+
 def monta_garantia(ctx):
     """DataFrame (uma linha por matrícula, ordenado pelo ranking) com as colunas de COLUNAS + lista de meses fechados."""
     from .dre import prepara
@@ -133,7 +138,13 @@ def monta_garantia(ctx):
                                         else (np.nan, np.nan, np.nan))
     d = d.reset_index()
     d = d.sort_values(["mVal", "val"], ascending=False, na_position="last").reset_index(drop=True)
-    d["rank"] = np.where(d["mVal"].notna(), np.arange(1, len(d) + 1), np.nan)
+    # painel de uma superintendência só (regras.json "sup_do_painel", ex.: Leste): o ranking (Top 1000) conta só as matrículas
+    # do painel (SEM SUP continua); as de outra SUP ficam nos dados sem ranking — o navegador as esconde em toda a aba
+    # (garVisivel / garDoPainel), inclusive O.S. e análises já salvas na pasta
+    painel = sup_do_painel()
+    do_painel = (d["sup"].isna() | d["sup"].isin([painel, "SEM SUP"])) if painel else pd.Series(True, index=d.index)
+    ordem = do_painel.cumsum()
+    d["rank"] = np.where(d["mVal"].notna() & do_painel, ordem, np.nan)
     for c in ("res", "com", "ind", "pub"):
         d[c] = pd.to_numeric(d[c], errors="coerce").fillna(0)
     return d[COLUNAS], fechados
@@ -160,7 +171,7 @@ def gera_aba_garantia_html(ctx):
         for i in (COLUNAS.index("rank"), COLUNAS.index("res"), COLUNAS.index("com"), COLUNAS.index("ind"), COLUNAS.index("pub")):
             if r[i] is not None:
                 r[i] = int(round(r[i]))
-    dados = {"refAtual": ctx.ref_atual, "mesAtual": ctx.mes_atual, "refs": fechados, "top": TOP, "colunas": COLUNAS, "linhas": linhas}
+    dados = {"refAtual": ctx.ref_atual, "mesAtual": ctx.mes_atual, "supPainel": sup_do_painel(), "refs": fechados, "top": TOP, "colunas": COLUNAS, "linhas": linhas}
     b64 = base64.b64encode(gzip.compress(json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))).decode("ascii")
     tarifa = getattr(ctx, "tarifa", None) or {}
     meses = ", ".join(nome_mes(r) for r in fechados) or "nenhum mês fechado na pasta"

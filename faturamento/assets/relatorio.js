@@ -2483,7 +2483,7 @@ function garCarregar() {
         const el = document.getElementById('garantia-dados');
         if (!el) return null;
         const j = JSON.parse(new TextDecoder('utf-8').decode(await bytesEmbutidos(el)));
-        GAR.ref = j.refAtual; GAR.top = j.top || 1000; GAR.refs = j.refs || [];
+        GAR.ref = j.refAtual; GAR.top = j.top || 1000; GAR.refs = j.refs || []; GAR.supPainel = j.supPainel || '';
         GAR.dados = j.linhas.map((l) => Object.fromEntries(j.colunas.map((c, i) => [c, l[i]])));
         GAR.porLig = new Map(GAR.dados.map((d) => [String(d.lig), d]));
         GAR.lista = GAR.dados.filter((d) => d.rank && d.rank <= GAR.top);      // o Top 1000 (separado uma vez só)
@@ -2496,6 +2496,7 @@ function garCarregar() {
 let garGrupos = null;
 function garVisivel(d) {
     if (!d) return true;                                         // matrícula digitada que não está na base do mês
+    if (!garSupDoPainel(d.sup)) return false;                    // painel de uma SUP só: as de outra SUP não aparecem
     if (ESTADO.sup !== 'TODAS' && d.sup !== ESTADO.sup) return false;
     return !garGrupos || garGrupos.has(normGrupo(d.grupo));
 }
@@ -2869,8 +2870,19 @@ document.addEventListener('input', (e) => {
 
 // --- Análise de Garantia ---
 const garChave = (lig) => `${GAR.ref}|${lig}`;
+// Painel de uma SUP só (regras.json "sup_do_painel", ex.: Leste): matrícula que não está na base do painel (a base já vem só
+// com a SUP do painel) e que é de outra SUP — pela cópia guardada (os_sup) ou, sem cópia, vinda de planilha colada (Histórico)
+// — não aparece na aba. Nada é apagado: os dados continuam salvos na pasta.
+const garSupDoPainel = (sup) => !GAR.supPainel || !sup || sup === GAR.supPainel || sup === 'SEM SUP';
+function garDoPainel(lig, v) {
+    if (!GAR.supPainel) return true;
+    const d = GAR.porLig.get(String(lig));
+    if (d) return garSupDoPainel(d.sup);
+    if (v.os_sup) return garSupDoPainel(v.os_sup);
+    return !v.historico;
+}
 function garItensDoMes() {
-    return Object.entries(garItens).filter(([k]) => k.startsWith(GAR.ref + '|'))
+    return Object.entries(garItens).filter(([k, v]) => k.startsWith(GAR.ref + '|') && garDoPainel(k.slice(GAR.ref.length + 1), v))
         .map(([k, v]) => ({ lig: k.slice(GAR.ref.length + 1), ...v })).sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
 }
 function garSalvar() {
@@ -3316,7 +3328,9 @@ function garImportarExcel(texto) {
     });
     garSalvar(); garRedesenhar();
     const msg = document.getElementById('garMsg');
-    if (msg) msg.textContent = `${regs.length} matrícula(s) importada(s) da planilha.` + (fora.length ? ` Sem dados no mês atual: ${fora.slice(0, 5).join(', ')}${fora.length > 5 ? '…' : ''}` : '');
+    if (msg) msg.textContent = `${regs.length} matrícula(s) importada(s) da planilha.` + (fora.length ? (GAR.supPainel
+        ? ` ${fora.length} fora da base da ${GAR.supPainel.charAt(0) + GAR.supPainel.slice(1).toLowerCase()} (de outra superintendência) não aparecem nesta aba: ${fora.slice(0, 5).join(', ')}${fora.length > 5 ? '…' : ''}`
+        : ` Sem dados no mês atual: ${fora.slice(0, 5).join(', ')}${fora.length > 5 ? '…' : ''}`) : '');
     avisoNuvem(`${regs.length} matrícula(s) da planilha importadas para a Análise de Garantia.`);
     return true;
 }
@@ -3400,7 +3414,8 @@ function garOSInfo(k, v, lig) {
 const garOSVisivel = (info) => !info || ESTADO.sup === 'TODAS' || !info.sup || info.sup === ESTADO.sup;
 function garOS() {
     const hoje = new Date(garHoje() + 'T12:00:00');
-    return Object.entries(garItens).filter(([, v]) => v.obs === OS_ABRIR && !OS_FECHADAS.includes(v.os_status)).map(([k, v]) => {
+    return Object.entries(garItens).filter(([k, v]) => v.obs === OS_ABRIR && !OS_FECHADAS.includes(v.os_status)
+        && garDoPainel(k.slice(k.lastIndexOf('|') + 1), v)).map(([k, v]) => {
         const i = k.lastIndexOf('|'), ref = k.slice(0, i), lig = k.slice(i + 1);
         const data = v.os_data || (v.foto ? v.foto.slice(0, 10) : garHoje());
         const retram = v.os_status === OS_RETRAM && v.os_retram ? v.os_retram : null;
@@ -3412,7 +3427,8 @@ function garOS() {
 // análise e podem voltar para o aviso ("↺ Voltar para o aviso") — sem guardar nada a mais
 const garOSDataFim = (v) => v.os_realizada || v.os_exoc || '';
 function garOSRealizadas() {
-    return Object.entries(garItens).filter(([, v]) => v.obs === OS_ABRIR && OS_FECHADAS.includes(v.os_status)).map(([k, v]) => {
+    return Object.entries(garItens).filter(([k, v]) => v.obs === OS_ABRIR && OS_FECHADAS.includes(v.os_status)
+        && garDoPainel(k.slice(k.lastIndexOf('|') + 1), v)).map(([k, v]) => {
         const i = k.lastIndexOf('|'), lig = k.slice(i + 1);
         return { k, lig, v, data: v.os_data || (v.foto ? v.foto.slice(0, 10) : ''), d: garOSInfo(k, v, lig) };
     }).filter((o) => garOSVisivel(o.d)).sort((a, b) => String(garOSDataFim(b.v)).localeCompare(String(garOSDataFim(a.v))));
