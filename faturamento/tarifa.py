@@ -68,16 +68,47 @@ def processa_tarifa(caminho, aba):
             if any(pd.isna(x) for x in nums):
                 continue
             faixas.append([cat.strip().upper(), *(float(x) for x in nums)])
-    minimos = {}
+    minimos, limitados = {}, {}
+    com_faixa = {_n(f[0]) for f in faixas}
     for a in livro.sheet_names:
-        m = _tabela(livro, a, {"CATEGORIA", "LIMITEPORECONOMIA"})
-        if m is not None:
-            for _, r in m.iterrows():
-                v = pd.to_numeric(r.get("LIMITEPORECONOMIA"), errors="coerce")
-                if isinstance(r.get("CATEGORIA"), str) and not pd.isna(v):
-                    minimos[r["CATEGORIA"].strip().upper()] = float(v)
-            break
-    return {"faixas": faixas, "minimos": minimos}
+        m = None
+        for col_min in ("LIMITEPORECONOMIA", "MINIMOM3PORECONOMIA", "MINIMOPORECONOMIA", "MINIMO"):
+            m = _tabela(livro, a, {"CATEGORIA", col_min})
+            if m is not None:
+                break
+        if m is None:
+            continue
+        col = lambda *ini: next((c for c in m.columns if isinstance(c, str) and c.startswith(ini)), None)
+        c_lim, c_mes, c_ate = col("LIMITAAOMINIMO"), col("TARIFAMES"), col("FAIXAATE")
+        c_norm, c_prog = col("TARIFANORMAL"), col("TARIFAPROGRESSIVA")
+        for _, r in m.iterrows():
+            cat = r.get("CATEGORIA")
+            v = _numero(r.get(col_min))
+            if not isinstance(cat, str) or not cat.strip() or v is None:
+                continue
+            cat = cat.strip().upper()
+            minimos[cat] = v
+            # tabela de mínimos com a tarifa (ex.: Bairro Legal): categoria sem faixa na tblTarifas ganha a faixa daqui
+            ate, normal = _numero(r.get(c_ate)) if c_ate else None, _numero(r.get(c_norm)) if c_norm else None
+            if _n(cat) not in com_faixa and ate is not None and normal is not None:
+                prog = _numero(r.get(c_prog)) if c_prog else None
+                faixas.append([cat, 0.0, ate, normal, normal if prog is None else prog])
+                com_faixa.add(_n(cat))
+            if c_lim and chave_texto(r.get(c_lim)) in ("SIM", "S", "X", "1", "TRUE", "VERDADEIRO"):
+                limitados[cat] = _numero(r.get(c_mes)) if c_mes else None
+        break
+    return {"faixas": faixas, "minimos": minimos, "limitados": limitados}
+
+
+def _numero(v):
+    """Número da célula: aceita texto brasileiro ("R$  14,00", "0,93333"); None se vazio ou não for número."""
+    if isinstance(v, str):
+        s = v.replace("R$", "").replace("\xa0", "").strip()
+        if "," in s:
+            s = s.replace(".", "").replace(",", ".")
+        v = s
+    x = pd.to_numeric(v, errors="coerce")
+    return None if pd.isna(x) else float(x)
 
 
 _aplicada = {"sim": False}
@@ -94,8 +125,14 @@ def define_tarifa(ctx, lida=None, arquivo=""):
         CONSUMO_MINIMO_POR_CATEGORIA.clear(); CONSUMO_MINIMO_POR_CATEGORIA.update(_MINIMOS_ORIGINAIS)
         MINIMO_POR_TIPO_ECONOMIA.clear(); MINIMO_POR_TIPO_ECONOMIA.update(_POR_TIPO_ORIGINAIS)
         _aplicada["sim"] = False
+    t["limitados"] = dict(t.get("limita_ao_minimo") or {})
+    t.pop("limita_ao_minimo", None)
+    t.pop("_comentario_limita_ao_minimo", None)
     if lida and lida.get("faixas"):
-        t["faixas"] = lida["faixas"]
+        # a planilha manda; categoria do padrão que ela não traz (ex.: Bairro Legal) continua com a faixa do padrão
+        da_planilha = {_n(f[0]) for f in lida["faixas"]}
+        t["faixas"] = list(lida["faixas"]) + [f for f in t["faixas"] if _n(f[0]) not in da_planilha]
+        t["limitados"].update(lida.get("limitados") or {})
         t["fonte"] = arquivo or "planilha da pasta"
         if lida.get("minimos"):
             for cat, v in lida["minimos"].items():
@@ -124,8 +161,13 @@ def _minimo_de(tab, cat):
     return 0.0
 
 
-def _rotulos(categoria):
+_PADRAO_TIPOS = {"RESIDENCIAL", "SOCIAL", "COMERCIAL", "PEQ. COMERCIO", "INDUSTRIAL", "PUBLICA", "PUB. ESTADUAL"}
+
+
+def _rotulos(categoria, tab=None):
     c = _n(categoria)
+    if tab and c not in _PADRAO_TIPOS and any(_n(f[0]) == c for f in tab["faixas"]):
+        return {k: c for k in ("res", "com", "ind", "pub")}      # categoria com tarifa própria (ex.: Bairro Legal)
     return {"res": c if c in ("RESIDENCIAL", "SOCIAL") else "RESIDENCIAL",
             "com": c if c in ("COMERCIAL", "PEQ. COMERCIO") else "COMERCIAL",
             "ind": "INDUSTRIAL",
@@ -146,16 +188,30 @@ def _valor_categoria(tab, cat, qty, total):
     return soma
 
 
+def _limite(tab, categoria):
+    """(limita, R$ por economia no mês ou None) da categoria que limita ao mínimo."""
+    c = _n(categoria)
+    for k, v in (tab.get("limitados") or {}).items():
+        if _n(k) == c:
+            return True, (None if v is None else float(v))
+    return False, None
+
+
 def minimo_ligacao(tab, categoria, eco):
-    r = _rotulos(categoria)
+    r = _rotulos(categoria, tab)
     return sum(_minimo_de(tab, r[k]) * eco.get(k, 0) for k in ("res", "com", "ind", "pub") if eco.get(k, 0) > 0)
 
 
 def valor_pela_media(tab, media, categoria, eco, esgoto=False):
     """Valor (R$) de `media` m³ para a ligação (categoria, economias {res, com, ind, pub}, com/sem esgoto)."""
-    r = _rotulos(categoria)
+    r = _rotulos(categoria, tab)
     q = {k: float(eco.get(k, 0) or 0) for k in ("res", "com", "ind", "pub")}
     total_eco = sum(q.values())
+    limita, por_eco = _limite(tab, categoria)
+    if limita:                                  # conta sempre a do mínimo: valor fixo por economia (ou mínimo × tarifa)
+        v = (por_eco * total_eco if por_eco is not None
+             else _valor_categoria(tab, categoria, total_eco, _minimo_de(tab, categoria) * total_eco))
+        return v * (2 if esgoto else 1)
     mins = {k: _minimo_de(tab, r[k]) * q[k] for k in q}
     soma = sum(mins[k] for k in q if q[k] > 0)
     extra = ((media - soma) if media > soma else 0) / total_eco if total_eco else 0
