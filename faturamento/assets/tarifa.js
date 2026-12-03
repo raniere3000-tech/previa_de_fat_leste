@@ -2,7 +2,9 @@
 //  - mínimo da ligação = mínimo da categoria × economias de cada tipo (Residencial/Social, Comercial/Peq. Comércio,
 //    Industrial, Pública/Pub. Estadual); o que passa da soma dos mínimos é repartido igualmente entre as economias;
 //  - cada tipo é cobrado pelas faixas da categoria (faixa × nº de economias), na tarifa progressiva quando passa do
-//    mínimo; com esgoto, o valor dobra (água + esgoto).
+//    mínimo; com esgoto, o valor dobra (água + esgoto);
+//  - categoria que limita ao mínimo (tab.limitados, ex.: Bairro Legal): a conta é sempre a do mínimo — valor fixo por
+//    economia no mês (Tarifa MÊS) ou, sem ele, mínimo × tarifa da faixa.
 // Usado no relatório (aba Garantia) e no site (etapa 2). tab = { faixas: [[categoria, ini, fim, normal, progressiva]], minimos: {categoria: m³} }
 (function (raiz) {
   const norm = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -11,8 +13,11 @@
     const k = Object.keys(tab.minimos || {}).find((x) => norm(x) === c);
     return k === undefined ? 0 : +tab.minimos[k] || 0;
   }
-  function rotulos(categoria) {
+  const PADRAO_TIPOS = ['RESIDENCIAL', 'SOCIAL', 'COMERCIAL', 'PEQ. COMERCIO', 'INDUSTRIAL', 'PUBLICA', 'PUB. ESTADUAL'];
+  function rotulos(categoria, tab) {
     const c = norm(categoria);
+    // categoria com tarifa própria (ex.: Bairro Legal): todas as economias da ligação usam as faixas dela
+    if (tab && !PADRAO_TIPOS.includes(c) && (tab.faixas || []).some((f) => norm(f[0]) === c)) return { res: c, com: c, ind: c, pub: c };
     return {
       res: (c === 'RESIDENCIAL' || c === 'SOCIAL') ? c : 'RESIDENCIAL',
       com: (c === 'COMERCIAL' || c === 'PEQ. COMERCIO') ? c : 'COMERCIAL',
@@ -34,14 +39,24 @@
   }
   const qtds = (eco) => ({ res: +(eco && eco.res) || 0, com: +(eco && eco.com) || 0, ind: +(eco && eco.ind) || 0, pub: +(eco && eco.pub) || 0 });
   // mínimo da ligação (m³): soma dos mínimos de cada tipo de economia
+  // categoria que limita ao mínimo (Limita ao minimo = SIM): [true, R$ por economia no mês ou null]
+  function limite(tab, categoria) {
+    const c = norm(categoria), k = Object.keys((tab && tab.limitados) || {}).find((x) => norm(x) === c);
+    return k === undefined ? [false, null] : [true, tab.limitados[k] == null ? null : +tab.limitados[k]];
+  }
   function minimo(tab, categoria, eco) {
-    const r = rotulos(categoria), q = qtds(eco);
+    const r = rotulos(categoria, tab), q = qtds(eco);
     return ['res', 'com', 'ind', 'pub'].reduce((s, k) => s + (q[k] > 0 ? minimoDe(tab, r[k]) * q[k] : 0), 0);
   }
   function valor(tab, media, categoria, eco, esgoto) {
     if (media === null || media === undefined || media === '' || isNaN(+media) || !tab) return null;
     media = +media;
-    const r = rotulos(categoria), q = qtds(eco), totalEco = q.res + q.com + q.ind + q.pub;
+    const r = rotulos(categoria, tab), q = qtds(eco), totalEco = q.res + q.com + q.ind + q.pub;
+    const [limita, porEco] = limite(tab, categoria);
+    if (limita) {                    // a conta é sempre a do mínimo, qualquer que seja o consumo
+      const v = porEco != null ? porEco * totalEco : valorCategoria(tab, categoria, totalEco, minimoDe(tab, categoria) * totalEco);
+      return v * (esgoto ? 2 : 1);
+    }
     const mins = {}; ['res', 'com', 'ind', 'pub'].forEach((k) => { mins[k] = minimoDe(tab, r[k]) * q[k]; });
     const soma = ['res', 'com', 'ind', 'pub'].reduce((s, k) => s + (q[k] > 0 ? mins[k] : 0), 0);
     const extra = totalEco ? (media > soma ? media - soma : 0) / totalEco : 0;

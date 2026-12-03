@@ -175,7 +175,7 @@ def monta_base(ctx):
     lida, arq_tarifa = None, ""
     for caminho, aba in ctx.classificacao.get("tarifa", []):
         try:
-            t = cache_arquivos.memo(caminho, f"processa_tarifa_{aba}", lambda c=caminho, a=aba: processa_tarifa(c, a))
+            t = cache_arquivos.memo(caminho, f"processa_tarifa_v2_{aba}", lambda c=caminho, a=aba: processa_tarifa(c, a))
         except Exception as exc:                   # planilha de tarifa com problema não derruba a análise
             ctx.avisos_base.append(f"Estrutura tarifária em {nome_relativo(caminho, ctx.pasta)} não pôde ser lida ({exc}); usando a padrão.")
             continue

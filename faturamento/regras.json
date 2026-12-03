@@ -15,7 +15,9 @@
     "RESIDENCIAL": 15,
     "SOCIAL": 15,
     "SOCIAL ESPECIAL": 15,
-    "INDUSTRIAL": 20
+    "INDUSTRIAL": 20,
+    "BAIRRO LEGAL 14": 15,
+    "BAIRRO LEGAL 5": 15
   },
   "categoria_por_tipo_de_economia": {
     "Qtd. Economia Residencial": "RESIDENCIAL",
@@ -382,6 +384,20 @@
         99999999999,
         16.6265,
         16.6265
+      ],
+      [
+        "BAIRRO LEGAL 14",
+        0,
+        15,
+        0.93333,
+        0.933333
+      ],
+      [
+        "BAIRRO LEGAL 5",
+        0,
+        15,
+        0.33333,
+        0.333333
       ]
     ],
     "minimos": {
@@ -390,7 +406,14 @@
       "INDUSTRIAL": 20,
       "PUBLICA": 15,
       "PEQ. COMERCIO": 10,
-      "COMERCIAL": 20
+      "COMERCIAL": 20,
+      "BAIRRO LEGAL 14": 15,
+      "BAIRRO LEGAL 5": 15
+    },
+    "_comentario_limita_ao_minimo": "Categorias que 'limitam ao mínimo' (Limita ao minimo = SIM): a conta é sempre a do mínimo, qualquer que seja o consumo — valor fixo por economia no mês (Tarifa MÊS, R$). Sem o valor, usa mínimo × tarifa da faixa.",
+    "limita_ao_minimo": {
+      "BAIRRO LEGAL 14": 14.0,
+      "BAIRRO LEGAL 5": 5.0
     }
   }
 }
