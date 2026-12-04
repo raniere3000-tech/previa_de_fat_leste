@@ -22,6 +22,8 @@ function mostrarView(view) {
 const ESTADO = { sup: 'TODAS', mes: null, ref: null };
 function definirFiltros(parcial) {
     Object.assign(ESTADO, parcial || {});
+    // Superintendência LESTE: tabelas, Total e faixa do topo na paleta ciano da Leste (relatorio.css, html.sup-leste)
+    document.documentElement.classList.toggle('sup-leste', ESTADO.sup === 'LESTE');
     document.querySelectorAll('.sup-bloco').forEach(b => {
         b.style.display = (b.dataset.sup === ESTADO.sup && b.dataset.mes === ESTADO.mes) ? 'block' : 'none';
     });
