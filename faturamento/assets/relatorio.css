@@ -1025,3 +1025,21 @@ td.proj-ok, .proj-pct.proj-ok { color:#166534; } td.proj-baixo { color:#C2560C; 
 /* faturamento por projeto: executores fora da tabela de frentes (abaixo do quadro das Indiretas) */
 .proj-sub { font-size: 14px; margin: 18px 0 4px; text-wrap: balance; }
 .orc-emprestado { font-style: italic; color: var(--muted, #64748b); }
+
+/* ===== Superintendência LESTE selecionada (html.sup-leste, definirFiltros): paleta ciano da Leste =====
+   principal #16A5B8 (cabeçalho das tabelas, etiquetas, linhas de seção) · escura #0E7482 (Total, acumulado, destaque)
+   · intermediária #118A9B (segunda linha do cabeçalho) · faixa do topo em degradê #0E7482 → #16A5B8 · texto branco.
+   Negativo (#FFC7CE / #9C0006), linhas separadoras e texto das tabelas não mudam. TODAS e INTERIOR: cores de sempre. */
+html.sup-leste .header-exec { background:linear-gradient(135deg, #0E7482 0%, #16A5B8 100%); }
+/* tabelas: o cabeçalho usa var(--marinho) e a 2ª linha var(--azul); Total/Média também var(--marinho) — troca as variáveis */
+html.sup-leste table, html.sup-leste .gar-resumo { --marinho:#16A5B8; --azul:#118A9B; }
+html.sup-leste tr.linha-total, html.sup-leste tr.linha-media, html.sup-leste .tabela-c3 tfoot { --marinho:#0E7482; }
+html.sup-leste table:not(.tabela-dre) tr.linha-total td { background-color:#0E7482; color:#FFFFFF; }
+html.sup-leste .tabela-cortadas th { background:#16A5B8; }
+html.sup-leste .tabela-c3 tfoot td { border-top-color:#0E7482; }
+html.sup-leste .card h2, html.sup-leste .insight-card h4, html.sup-leste .jg-tit, html.sup-leste .cort-card b { color:#0E7482; }
+html.sup-leste .kpi-card { border-top-color:#16A5B8; }
+html.sup-leste .kpi-card.negativo { border-top-color:var(--laranja); }
+html.sup-leste .toggle button.active, html.sup-leste .badge, html.sup-leste .sitl-visao button.ativo,
+html.sup-leste .gar-sub button.ativo, html.sup-leste .gar-sitl-chip.ativo { background:#0E7482; border-color:#0E7482; color:#FFFFFF; }
+html.sup-leste .cort-card { border-left-color:#16A5B8; }
