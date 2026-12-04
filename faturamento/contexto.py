@@ -21,6 +21,8 @@ class Contexto:
     tarifa: dict = None                    # estrutura tarifária da análise (faixas, minimos, fonte) — tarifa.define_tarifa
     orcado_eventos: pd.DataFrame = None
     gc_lista: list = field(default_factory=list)   # matrículas GC da planilha da pasta: [{mat, tipo, arquivo}]    # eventos faturados do orçado SUP: Sup, Rubrica, Referencia, Valor (quantidade), Arquivo
+    frentes: pd.DataFrame = None           # Grupo de equipes × Frente de Serviços (× Projeto): grupo, frente, projeto
+    atividades: pd.DataFrame = None        # O.S. executadas: lig, ref (MM/AAAA), recurso, quando
 
     # Meses comparados (preenchidos em `define_referencias`)
     ref_atual: str = ""
