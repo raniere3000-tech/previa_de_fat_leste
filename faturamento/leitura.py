@@ -25,7 +25,8 @@ CABECALHOS_CONHECIDOS = COLUNAS_CONSUMO | COLUNAS_FATURA | COLUNAS_CRONOGRAMA
 NOMES_CRONOGRAMA = {"GRUPO": "Grupo", "DATADALEITURA": "Data da Leitura", "DATALEITURA": "Data da Leitura",
                     "QTSDIAS": "Qts. Dias", "QTDDIAS": "Qts. Dias", "QTDEDIAS": "Qts. Dias", "QTDIAS": "Qts. Dias",
                     "QUANTIDADEDIAS": "Qts. Dias", "QUANTIDADEDEDIAS": "Qts. Dias", "DIASDELEITURA": "Qts. Dias"}
-_CHAVES_CONHECIDAS = {chave_texto(c) for c in CABECALHOS_CONHECIDOS} | set(NOMES_CRONOGRAMA) | {"MATRICULA", "TIPO"}   # + lista GC
+_CHAVES_CONHECIDAS = ({chave_texto(c) for c in CABECALHOS_CONHECIDOS} | set(NOMES_CRONOGRAMA) | {"MATRICULA", "TIPO"}   # + lista GC
+                      | {"RECURSO", "GRUPODEEQUIPES", "FRENTEDESERVICOS"})        # atividades e tabela de frentes
 
 
 def _texto_csv(caminho, limite=None):
@@ -238,6 +239,12 @@ def identifica_tipo(colunas, nome=""):
     # modelos sem a coluna Sup (RF1T26: "Rubrica"; RF2T26: "Leste"; RF3T: "RF3T | 2025") + um mês por coluna
     if len(colunas_de_mes(colunas)) >= 3 and coluna_rubrica_orcado(colunas) and not COLUNAS_FATURA.issubset(colunas):
         return "orcado"
+    # faturamento por projeto: tabela Grupo de equipes × Frente de Serviços e o export das atividades executadas
+    from .projetos import eh_atividades, eh_frentes
+    if eh_frentes(colunas):
+        return "frentes"
+    if eh_atividades(colunas):
+        return "atividades"
     # O serviço avulso tem as mesmas colunas da fatura (inclusive endereço e localidade),
     # então só o nome do arquivo o diferencia.
     if "avulso" in chave_texto(nome).lower() and COLUNAS_FATURA.issubset(colunas):
@@ -661,6 +668,8 @@ def classifica_arquivos(pasta, progresso=None):
     resultado["orcado_eventos"] = [(c["caminho"], c["aba"]) for c in classificados if c["tipo"] == "orcado_eventos"]
     resultado["tarifa"] = [(c["caminho"], c["aba"]) for c in classificados if c["tipo"] == "tarifa"]
     resultado["matriculas_gc"] = [(c["caminho"], c["aba"]) for c in classificados if c["tipo"] == "matriculas_gc"]
+    resultado["frentes"] = [(c["caminho"], c["aba"]) for c in classificados if c["tipo"] == "frentes"]
+    resultado["atividades"] = [(c["caminho"], c["aba"]) for c in classificados if c["tipo"] == "atividades"]
     resultado["ignorados"] = ignorados
     print(f"📁 Consumo: {len(resultado['consumo'])} | Fatura: {len(resultado['fatura'])} | "
           f"Cronograma: {len(resultado['cronograma'])} | "
