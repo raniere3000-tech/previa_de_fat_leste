@@ -35,6 +35,8 @@ LINHAS = [
     ("ri_CORTE", "RI Cortes/Recorte", "moeda", False), ("ri_RELIGAÇÃO", "RI Religações", "moeda", False),
     ("ri_LNA", "RI Ligações - Água", "moeda", False), ("ri_SANÇÃO", "RI Fiscalização", "moeda", False),
     ("ri_OUTROS", "RI Outros - Água", "moeda", False), (None,) * 4,
+    # só orçado (não entra no Faturamento Bruto nem tem realizado na fatura): linha do RF mostrada abaixo das indiretas
+    ("margem", "Fat. Bruto - Margem Ativo Intangível", "moeda", True), (None,) * 4,
     ("ecoA", "Economias de Água - Faturadas", "num", False), ("ecoE", "Economias de Esgoto - Faturadas", "num", False),
     ("volA", "Volume de Água - Faturado", "num", False), ("volE", "Volume de Esgoto - Faturado", "num", False),
     ("vmA", "Volume Médio Faturado de Água", "dec", False), ("vmE", "Volume Médio Faturado de Esgoto", "dec", False),
@@ -51,6 +53,7 @@ ROTULOS_ORCADO = {
     "FatBrutodeaguaIndireto": "iA", "FatBrutodeesgotoIndireto": "iE", "Cancelamentos": "canc",
     "EconomiasdeAguaFaturadas": "ecoA", "EconomiasdeEsgotoFaturadas": "ecoE",
     "VolumedeAguaFaturado": "volA", "VolumedeEsgotoFaturado": "volE",
+    "FatBrutoMargemAtivoIntangivel": "margem", "MargemAtivoIntangivel": "margem",
     # nomes do RF antigo (RF3T25)
     "Cancelamento": "canc", "EconomiasdeAguaFaturadas": "ecoA", "EconomiasdeEsgotoFaturadas": "ecoE",
     "VolTotalFaturadoAgua": "volA", "VolTotalFaturadoEsgoto": "volE",
