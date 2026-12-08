@@ -19,6 +19,9 @@ from .analitico import _norm_situacao
 from .formatacao import fmt_num
 
 
+ESTILO_REC = " style='color:#C2560C;font-weight:700'"     # coluna "Cortada faturando" com recorrência
+
+
 def _num(s):
     return pd.to_numeric(s, errors="coerce").fillna(0)
 
@@ -115,7 +118,7 @@ def gera_cortadas_faturando_html(ctx):
             f'<td>{num(r["Consumo faturado água (m³)"], 1)}</td><td>R$ {num(r["Valor água (R$)"], 2)}</td>'
             f'<td>R$ {num(r["Valor esgoto (R$)"], 2)}</td><td style="font-weight:700">R$ {num(r["Valor total (R$)"], 2)}</td>'
             f'<td>{"—" if pd.isna(r[f"Valor total {rn} (R$)"]) else "R$ " + num(r[f"Valor total {rn} (R$)"], 2)}</td>'
-            f'<td{" style=\'color:#C2560C;font-weight:700\'" if rec else ""}>{e(r["Cortada faturando"])}</td></tr>')
+            f'<td{ESTILO_REC if rec else ""}>{e(r["Cortada faturando"])}</td></tr>')
     dados_ant = ('<script type="application/json" id="cfat-anterior">'
                  + json.dumps(ant, ensure_ascii=False).replace("</", "<\\/") + "</script>")
     card = lambda rotulo, ident: f'<div class="cort-card"><span>{rotulo}</span><b id="{ident}">—</b></div>'
