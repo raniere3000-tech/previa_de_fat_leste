@@ -437,6 +437,9 @@
     ],
     "Crescimento Vegetativo Água": [
       "LNA"
+    ],
+    "Ampliação de Cobertura de Água": [
+      "LNA"
     ]
   },
   "_comentario_projetos_alias": "Nomes do mesmo projeto em RFs e tabelas diferentes (o RF novo põe um código entre colchetes, ex.: \"[ C&R ] CORTE E RELIGAÇÃO\", que é ignorado). A chave é o nome atual.",
@@ -458,6 +461,10 @@
     ],
     "Setorizada": [
       "SETZ"
+    ],
+    "Ampliação de Cobertura de Água": [
+      "AMPA",
+      "Ampliação de Cobertura - Água"
     ]
   },
   "_comentario_projetos_rf": "Faturamento por projeto: frente de serviço → projeto do RF. Uma coluna Projeto na tabela de frentes vale mais que esta lista; frente fora daqui é o próprio projeto.",
