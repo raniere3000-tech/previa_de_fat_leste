@@ -591,12 +591,12 @@ def gera_aba_dre_html(ctx):
     prepara(ctx)
     arquivos = [html.escape(i["arquivo"]) for i in ctx.orcado.values()]
     nota = ("Orçado: " + " · ".join(arquivos)) if arquivos else "Sem planilhas de orçado na pasta"
-    from .projetos import tem_projetos
+    from .projetos import tem_orcado_de_projetos, tem_projetos
     # faturamento por projeto: chave que abre/fecha as sub-linhas dos projetos nas indiretas (relatorio.js, dreProjeto)
     chave = ('<p class="nota-secao dre-proj-nota"><b>Por projeto:</b> clique em <b>▸ RI Cortes/Recorte</b>, <b>▸ RI Religações</b> ou '
              '<b>▸ RI Fiscalização</b> para abrir as frentes de serviço (equipe que executou a O.S.); orçado = linha do RF com o nome do projeto. '
              '<button type="button" class="btn-just dre-acord-todos" data-abrir="1">Abrir todas</button> '
-             '<button type="button" class="btn-just dre-acord-todos" data-abrir="0">Fechar todas</button></p>') if tem_projetos(ctx) else ""
+             '<button type="button" class="btn-just dre-acord-todos" data-abrir="0">Fechar todas</button></p>') if tem_projetos(ctx) or tem_orcado_de_projetos(ctx) else ""
     blocos = []
     for ref in lista_meses(ctx):
         for sup in lista_sups(ctx):
