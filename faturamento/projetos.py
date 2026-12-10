@@ -222,7 +222,7 @@ def _grupo_do_recurso(recursos, grupos):
     return r
 
 
-_RE_CODIGO = re.compile(r"^\s*\[[^\]]*\]\s*")
+_RE_CODIGO = re.compile(r"^[\s▸▾►▼▶▹▿•·]*\[[^\]]*\]\s*")
 _ALIASES = None
 
 
@@ -491,6 +491,46 @@ def nomes_projetos(ctx):
     return r
 
 
+def _linhas_so_orcado(ctx, sup, ref, classe, fontes):
+    """Sem as atividades executadas (não se sabe a equipe de cada O.S.): a linha RI abre pelos projetos do RF que têm orçado
+    nela (realizado "-") e todo o realizado da classe fica na Base. [] se nenhum projeto tem orçado na linha."""
+    de = {f: fonte_dos_projetos(ctx, f, ref) for f in fontes}
+    if not any(de.values()):
+        return []
+    nomes = nomes_projetos(ctx)
+    linhas = []
+    for k, cls in classes_compativeis(ctx).items():
+        if classe not in cls:
+            continue
+        p = nomes.get(k, k)
+        o = OrcadoProjeto()
+        for f in fontes:
+            o[f] = _orcado_projeto(ctx, de[f], sup, ref, p, classe) if de[f] else None
+            if de[f] and de[f] != f and o[f] is not None:
+                o.origem[f] = de[f]
+        if any(v for v in o.values()):
+            linhas.append((p, o, None))
+    if not linhas:
+        return []
+    from .dre import _filtra
+    av = _filtra(getattr(ctx, "avulso", None), sup)
+    real = 0.0
+    if av is not None and len(av):
+        real = float(av.loc[(av["Referencia"] == ref) & (av["Classe"] == classe), "Valor Parcela"].sum())
+    linhas.sort(key=lambda x: -max((v or 0) for v in x[1].values()))
+    return linhas + [(SEM_PROJETO, {f: None for f in fontes}, real)]
+
+
+def tem_orcado_de_projetos(ctx):
+    """Algum RF traz os projetos (linhas "[ C&R ] ...", rubricas debaixo do projeto ou a coluna Abertura DRE)?"""
+    from .dre import fontes_rf
+    for f in fontes_rf(ctx):
+        d = ctx.orcado[f]["dados"]
+        if ("Abertura" in d.columns and d["Abertura"].notna().any()) or d["Rubrica"].astype(str).str.contains("|", regex=False).any():
+            return True
+    return False
+
+
 def _avulso_mes(ctx, sup, ref):
     from .dre import _filtra
     av = _filtra(ctx.avulso, sup)
@@ -502,7 +542,7 @@ def _avulso_mes(ctx, sup, ref):
 def linhas_dre(ctx, sup, ref, classe, fontes):
     """Sub-linhas da DRE de uma classe: [(projeto, {fonte: orçado}, realizado)], com "Sem projeto identificado" no fim."""
     if not tem_projetos(ctx):
-        return []
+        return _linhas_so_orcado(ctx, sup, ref, classe, fontes)
     av = _avulso_mes(ctx, sup, ref)
     if av is None or not len(av):
         return []

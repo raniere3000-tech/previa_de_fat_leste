@@ -487,6 +487,9 @@ SUB_RUBRICAS_PROJETO = {"CORTE": "CORTE", "RELIGACAO": "RELIGAÇÃO", "NOTIFICAC
 ABERTURA_DA_CLASSE = {"CORTE": "CORTE", "RELIGAÇÃO": "RELIGAÇÃO", "SANÇÃO": "SANÇÃO", "LNA": "LIGAÇÃO NOVA"}
 
 
+_RE_SETA = r"^[▸▾►▼▶▹▿•·]+\s*"
+
+
 def _rubricas_dos_projetos(df):
     """Linhas de rubrica debaixo de cada projeto → "Projeto | CLASSE" com a Abertura da classe. Projeto sem rubricas
     abaixo e sem Abertura DRE (numa SUP que abre os outros projetos): se fatura numa linha só (regras.json "projetos_classes", ex.: Vem com a Gente → LNA),
@@ -539,6 +542,8 @@ def processa_orcado(caminho, aba=0):
                or _sup_do_texto(os.path.basename(caminho)) or "")
         df = df.assign(Sup=sup)
     df = df[df["Rubrica"].notna() & (df["Rubrica"].astype(str).str.strip() != "")]
+    # setas de abrir/fechar copiadas com o texto ("▾ [ C&R ] CORTE E RELIGAÇÃO", "▸ Fat. Bruto de água - Indireto"): saem
+    df = df.assign(Rubrica=df["Rubrica"].astype(str).str.strip().str.replace(_RE_SETA, "", regex=True))
     # RF novo: coluna "Abertura DRE" diz em que linhas de indireta cada projeto entra ("CORTE 75% RELIGAÇÃO 25%", "SANÇÃO")
     abertura = next((c for c in df.columns if chave_texto(c).startswith("ABERTURA")), None)
     df = df.assign(Abertura=df[abertura] if abertura else None)
