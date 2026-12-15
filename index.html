@@ -498,7 +498,7 @@ body.sem-pasta #btnPasta, body.sem-pasta #btnLimparCache { display: none; }
 <header class="top">
   <div class="top-linha">
     <div>
-      <div class="eyebrow">Águas do Rio • Relatório Executivo <span class="versao-nuvem"><span class="versao" id="versao">v190</span><button type="button" class="nuvem nuvem-erro" id="nuvem" title="Sem pasta conectada: as alterações ficam só neste navegador" aria-label="Situação do salvamento na nuvem"></button><span class="nuvem-msg" id="nuvemMsg" role="status" aria-live="polite"></span></span></div>
+      <div class="eyebrow">Águas do Rio • Relatório Executivo <span class="versao-nuvem"><span class="versao" id="versao">v191</span><button type="button" class="nuvem nuvem-erro" id="nuvem" title="Sem pasta conectada: as alterações ficam só neste navegador" aria-label="Situação do salvamento na nuvem"></button><span class="nuvem-msg" id="nuvemMsg" role="status" aria-live="polite"></span></span></div>
       <h1 id="titulo">Análise de Faturamento — Água e Esgoto</h1>
     </div>
     <div class="filtros" id="filtros">
@@ -717,7 +717,7 @@ body.sem-pasta #btnPasta, body.sem-pasta #btnLimparCache { display: none; }
   // que é guardado aqui (pasta conectada, arquivos já lidos, edições) leva este prefixo para não misturar as pastas.
   const ESCOPO = "previa_de_fat_leste";
   window.ESCOPO_ARMAZENAMENTO = ESCOPO;            // o relatório (quadro) usa o mesmo prefixo
-  const VERSAO_SITE = "v190-20261210"; // muda a cada alteração: o selo do cabeçalho é derivado daqui
+  const VERSAO_SITE = "v191-20261215"; // muda a cada alteração: o selo do cabeçalho é derivado daqui
   try { document.getElementById("versao").textContent = VERSAO_SITE.split("-")[0]; } catch (e) {}
   const EXTENSOES = [".csv", ".xlsx", ".xls"];
   const SAIDAS = {
@@ -1275,6 +1275,8 @@ body.sem-pasta #btnPasta, body.sem-pasta #btnLimparCache { display: none; }
     });
     $("statusNota").textContent = `${arquivos.length} arquivo(s) encontrado(s) em "${nomePasta}".`;
     assinaturaArquivos = assinaturaDe(arquivos, nomePasta);
+    // a mesma pasta em outro PC (OneDrive/SharePoint): só os nomes e tamanhos — a data de alteração e o nome local da pasta mudam
+    assinaturaPasta = assinaturaDe(arquivos.map((a) => ({ nome: a.nome, tamanho: a.tamanho })), "");
     pegaWorker().postMessage({ fase: "preparar", arquivos });
   }
 
@@ -1482,7 +1484,7 @@ body.sem-pasta #btnPasta, body.sem-pasta #btnLimparCache { display: none; }
   // guardados como "já lidos" assim que a etapa 2 abre; sem esta marca, recarregar a página no meio da conferência (ou
   // com uma versão nova do painel) pulava a etapa 2 de arquivos que ninguém tinha conferido.
   const LS_CONFERIDOS = ESCOPO + ":faturamento_etapa2_conferida";
-  let assinaturaArquivos = "";
+  let assinaturaArquivos = "", assinaturaPasta = "";
   function assinaturaDe(arquivos, pasta) {
     const txt = pasta + "\n" + arquivos.map((a) => `${a.nome}|${a.tamanho}|${a.modificado || 0}`).sort().join("\n");
     let h1 = 0x811c9dc5, h2 = 0x01000193;
@@ -1490,12 +1492,25 @@ body.sem-pasta #btnPasta, body.sem-pasta #btnLimparCache { display: none; }
     return (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16) + txt.length.toString(16);
   }
   const conferidos = () => { try { return localStorage.getItem(LS_CONFERIDOS) || ""; } catch (e) { return ""; } };
-  function marcaConferidos() { try { if (assinaturaArquivos) localStorage.setItem(LS_CONFERIDOS, assinaturaArquivos); } catch (e) {} }
+  // marca também no ajustes_relatorio.json (etapa2[mês].conferida): outro PC com a mesma pasta não abre a etapa 2 de novo
+  function marcaConferidos(gravarNaPasta = true) {
+    try { if (assinaturaArquivos) localStorage.setItem(LS_CONFERIDOS, assinaturaArquivos); } catch (e) {}
+    const comp = window.arquivoCompartilhado, ref = refTop20;
+    if (!gravarNaPasta || !assinaturaPasta || !ref || !comp.disponivel()) return Promise.resolve({ ok: false });
+    return comp.atualizar((d) => {
+      d.etapa2 = d.etapa2 || {};
+      d.etapa2[ref] = Object.assign({ ajustes: [] }, d.etapa2[ref] || {}, { conferida: assinaturaPasta, conferida_em: new Date().toISOString() });
+    });
+  }
   async function ajustesSalvos(ref) {
     const comp = window.arquivoCompartilhado;
     if (comp.disponivel()) {
       const d = await comp.ler();
-      if (d) return { ajustes: (((d.etapa2 || {})[ref]) || {}).ajustes || [], fonte: "pasta", atualizado: ((d.etapa2 || {})[ref] || {}).atualizado };
+      if (d) {
+        const e = (d.etapa2 || {})[ref] || {};
+        return { ajustes: e.ajustes || [], fonte: "pasta", atualizado: e.atualizado, conferida: e.conferida || "" };
+      }
+      window.avisoSite("Não deu para ler o ajustes_relatorio.json da pasta: usando os ajustes da etapa 2 deste navegador. Clique na nuvem para dar a permissão.", true);
     }
     try { return { ajustes: (JSON.parse(localStorage.getItem(LS_AJUSTES) || "{}")[ref] || []), fonte: "navegador" }; }
     catch (e) { return { ajustes: [], fonte: "navegador" }; }
@@ -1504,7 +1519,11 @@ body.sem-pasta #btnPasta, body.sem-pasta #btnLimparCache { display: none; }
     try { const t = JSON.parse(localStorage.getItem(LS_AJUSTES) || "{}"); t[ref] = ajustes; localStorage.setItem(LS_AJUSTES, JSON.stringify(t)); } catch (e) {}
     const comp = window.arquivoCompartilhado;
     const r = comp.disponivel()
-      ? await comp.atualizar((d) => { d.etapa2 = d.etapa2 || {}; d.etapa2[ref] = { ajustes, atualizado: new Date().toISOString() }; })
+      ? await comp.atualizar((d) => {
+          d.etapa2 = d.etapa2 || {};
+          d.etapa2[ref] = { ajustes, atualizado: new Date().toISOString(),
+                            ...(assinaturaPasta ? { conferida: assinaturaPasta, conferida_em: new Date().toISOString() } : {}) };
+        })
       : { ok: false, motivo: "sem pasta conectada: salvos só neste navegador" };
     etapa2Pendente = r.ok ? null : { ref, ajustes };
     window.estadoNuvem(r.ok, r.ok ? "Ajustes da etapa 2 salvos na pasta" : `Ajustes da etapa 2 não salvos na pasta (${r.motivo})`);
@@ -1518,9 +1537,13 @@ body.sem-pasta #btnPasta, body.sem-pasta #btnLimparCache { display: none; }
     const salvos = await ajustesSalvos(refTop20);
     const presentes = new Set(dados.linhas.map((l) => String(l.ligacao)));
     const validos = salvos.ajustes.filter((a) => presentes.has(String(a.ligacao)));
-    const novos = !dados.leitura || (dados.leitura.lidos || 0) > 0 || !assinaturaArquivos || assinaturaArquivos !== conferidos();
+    // já conferida com estes arquivos: neste navegador, ou em outro PC com a mesma pasta (marca no ajustes_relatorio.json)
+    const naPasta = salvos.fonte === "pasta" && !!assinaturaPasta && salvos.conferida === assinaturaPasta;
+    const novos = !naPasta && (!dados.leitura || (dados.leitura.lidos || 0) > 0 || !assinaturaArquivos || assinaturaArquivos !== conferidos());
     if (!novos && !forcarEtapa2) {
-      continuaAnalise(validos, `Nenhum arquivo novo ou alterado: etapa 2 pulada${validos.length ? `, com ${validos.length} ajuste(s) salvos (${salvos.fonte})` : ""}. Para conferir os clientes, use "✎ Etapa 2".`);
+      if (naPasta) marcaConferidos(false);
+      continuaAnalise(validos, `${naPasta ? "Etapa 2 já conferida com estes arquivos (marca na pasta)" : "Nenhum arquivo novo ou alterado"}: etapa 2 pulada`
+        + `${validos.length ? `, com ${validos.length} ajuste(s) salvos (${salvos.fonte})` : ""}. Para conferir os clientes, use "✎ Etapa 2".`);
       return;
     }
     forcarEtapa2 = false;
@@ -1739,10 +1762,13 @@ body.sem-pasta #btnPasta, body.sem-pasta #btnLimparCache { display: none; }
     const { ajustes, invalido } = leAjustes();
     if (invalido) return;
     const r = await guardaAjustes(refTop20, ajustes);          // salvos para todos antes de seguir (o clique dá a permissão de gravar)
-    marcaConferidos();
+    marcaConferidos(false);                                    // a marca da pasta já foi junto com os ajustes
     continuaAnalise(ajustes, r.ok ? "Ajustes salvos na pasta do SharePoint." : `Ajustes salvos só neste navegador (${r.motivo}).`);
   });
-  $("btnPular").addEventListener("click", () => { marcaConferidos(); continuaAnalise([]); });
+  $("btnPular").addEventListener("click", async () => {
+    const r = await marcaConferidos();                         // o clique dá a permissão de gravar a marca na pasta
+    continuaAnalise([], r.ok ? "Etapa 2 marcada como conferida na pasta." : "");
+  });
   // ↺ de cada linha: volta só aquela ligação aos valores originais (consumo, valor e a caixa do mínimo)
   document.addEventListener("click", (e) => {
     const btn = e.target.closest && e.target.closest("#corpoTop20 .btn-rest-linha");
