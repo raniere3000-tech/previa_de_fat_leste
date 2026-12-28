@@ -381,7 +381,8 @@ function recalcMatrizTabela(tabela) {
     const totalPorColuna = {};
     tabela.querySelectorAll('tbody tr[data-grupo]').forEach(function (tr) {
         const grupoOrigem = tr.getAttribute('data-grupo');
-        const visivel = marcados.includes(grupoOrigem) || grupoOrigem === '';
+        // "Sem Faturamento Anterior" (novo faturamento) fica sempre: conta só o que entrou nos grupos marcados
+        const visivel = marcados.includes(grupoOrigem) || grupoOrigem === '' || grupoOrigem === 'Sem Faturamento Anterior';
         tr.style.display = visivel ? '' : 'none';
         let totalLinha = 0;
         tr.querySelectorAll('td[data-destino]').forEach(function (td) {

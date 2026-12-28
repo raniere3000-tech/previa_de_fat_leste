@@ -452,7 +452,10 @@ def gera_matriz_migracao_grupos(ctx):
 
     df["Consumo Faturado"] = pd.to_numeric(df["Consumo Faturado"], errors="coerce").fillna(0)
     df = df[df["Consumo Faturado"] > 0]
-    df = df.drop_duplicates(subset=["N. Ligação", "Referencia de Leitura"])
+    # uma linha por ligação × mês, somando as economias de todas as linhas de água dela (como o Comparativo Água e os KPIs):
+    # antes ficava só a primeira linha e a matriz não batia com o total de economias do mês
+    df = df.groupby(["N. Ligação", "Referencia de Leitura"], sort=False).agg(
+        Grupo=("Grupo", "first"), Economias_Totais=("Economias_Totais", "sum")).reset_index()
 
     ant = df[df["Referencia de Leitura"] == ctx.ref_anterior][
         ["N. Ligação", "Grupo", "Economias_Totais"]
@@ -863,6 +866,10 @@ def tabelas_so_esgoto(ctx, ciclos_html, matriz_html, minimo_html):
         ctx.base_final, ctx.alerta_minimo_html = guarda[0], guarda[1]
         ctx.resultados.clear(); ctx.resultados.update(guarda[2])
         ctx.categorias_sem_minimo.clear(); ctx.categorias_sem_minimo.update(guarda[3])
+    # na versão "só esgoto", o título diz qual visão está na tela (os números são bem menores que os da aba Diretas Água)
+    aviso = ('<span class="vista-aviso" title="Compare com o Comparativo Esgoto da aba Diretas, não com o de Água">'
+             'só ligações que faturam esgoto</span></h2>')
+    c2, m2, t2 = (x.replace("</h2>", aviso, 1) for x in (c2, m2, t2))
     duas = lambda todas, so: (f'<div class="vista-serv" data-vista="todas">{todas}</div>'
                               f'<div class="vista-serv" data-vista="esgoto" hidden>{so}</div>')
     return duas(ciclos_html, c2), duas(matriz_html, m2), duas(minimo_html, t2)

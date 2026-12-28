@@ -773,3 +773,23 @@ def test_peso_de_cada_ciclo_soma_100_e_fecha_no_orcado(sessao):
     assert 'class="peso-proj" data-serv="a"' in pagina and "proj-aa" in pagina and "data-pa=" in pagina   # projeção digitada
     assert 'class="peso-ciclo-dados"' in pagina and "class=\"btn-just peso-baixar\"" in pagina      # Excel com a projeção
     assert "criaSync('projecaoCiclos'" in pagina and "PESO_PROJ_LS" in pagina                       # salva no navegador e na pasta
+
+
+def test_matriz_soma_as_economias_como_o_comparativo_e_mostra_novo_faturamento():
+    """Matriz de migração: ligação com duas linhas de água no mês soma as economias das duas (como o Comparativo Água);
+    a linha "Sem Faturamento Anterior" (novo faturamento) continua com o filtro de grupos; a visão só esgoto diz no título."""
+    import types
+    from faturamento.tabelas_html import gera_matriz_migracao_grupos
+    linhas = [("1", "501", "11/2026", 10, 2), ("1", "501", "12/2026", 10, 2), ("1", "501", "12/2026", 5, 3),
+              ("2", "502", "12/2026", 8, 4)]
+    base = pd.DataFrame(linhas, columns=["N. Ligação", "Grupo", "Referencia de Leitura", "Consumo Faturado", "Economias_Totais"])
+    base["Rubrica"], base["__serv"] = "VALOR DE AGUA", "A"
+    ctx = types.SimpleNamespace(base_final=base, ref_atual="12/2026", ref_anterior="11/2026", resultados={},
+                                mes_atual="Dezembro/2026", mes_anterior="Novembro/2026")
+    gera_matriz_migracao_grupos(ctx)
+    m = ctx.resultados["matriz"].set_index("Grupo_Anterior")
+    assert m.loc["501", "501"] == 5 and m.loc["Sem Faturamento Anterior", "502"] == 4
+    js = open(os.path.join(os.path.dirname(__file__), "..", "faturamento", "assets", "relatorio.js"), encoding="utf-8").read()
+    assert "grupoOrigem === 'Sem Faturamento Anterior'" in js
+    src = open(os.path.join(os.path.dirname(__file__), "..", "faturamento", "tabelas_html.py"), encoding="utf-8").read()
+    assert "só ligações que faturam esgoto</span></h2>" in src
